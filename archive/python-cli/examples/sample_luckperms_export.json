@@ -1,0 +1,108 @@
+{
+  "_comment": "Sample LuckPerms export for testing PermsGuard. Contains 5+ intentional security mistakes: (1) worldedit.* wildcard on the vip group, (2) default inherits vip so every player gets it, (3) essentials.* on helper with a partial -essentials.ban negation, (4) admin/bypass nodes assigned directly to single users, incl. one expired temporary node, (5) luckperms.* on builder plus a builder<->mod inheritance cycle, (6) vip weight higher than admin weight.",
+  "timestamp": 1766500000,
+  "format": "luckperms-export",
+  "whoAmI": {
+    "pluginVersion": "5.4.140"
+  },
+  "groups": {
+    "default": {
+      "name": "default",
+      "weight": 10,
+      "nodes": {
+        "group.vip": { "value": true },
+        "essentials.help": { "value": true },
+        "essentials.home": { "value": true },
+        "essentials.msg": { "value": true },
+        "essentials.kit": { "value": true },
+        "essentials.kits.starter": { "value": true },
+        "essentials.spawn": { "value": true }
+      }
+    },
+    "vip": {
+      "name": "vip",
+      "weight": 1000,
+      "nodes": {
+        "worldedit.*": { "value": true },
+        "essentials.fly": { "value": true },
+        "essentials.hat": { "value": true },
+        "essentials.nick": { "value": true }
+      }
+    },
+    "helper": {
+      "name": "helper",
+      "weight": 20,
+      "nodes": {
+        "group.mod": { "value": true },
+        "essentials.*": { "value": true },
+        "essentials.ban": { "value": false },
+        "essentials.mute": { "value": true }
+      }
+    },
+    "mod": {
+      "name": "mod",
+      "weight": 30,
+      "nodes": {
+        "group.builder": { "value": true },
+        "essentials.gamemode": { "value": true },
+        "essentials.kick": { "value": true },
+        "minecraft.command.teleport": { "value": true }
+      }
+    },
+    "builder": {
+      "name": "builder",
+      "weight": 40,
+      "nodes": {
+        "group.mod": { "value": true },
+        "luckperms.*": { "value": true },
+        "minecraft.command.give": { "value": true }
+      }
+    },
+    "admin": {
+      "name": "admin",
+      "weight": 50,
+      "nodes": {
+        "essentials.ban": { "value": true },
+        "essentials.tempban": { "value": true },
+        "minecraft.command.op": { "value": true },
+        "minecraft.command.stop": { "value": true, "contexts": { "server": "survival" } },
+        "*": { "value": true }
+      }
+    }
+  },
+  "users": {
+    "069a79f4-44e9-4726-a5be-fca90e38aaf5": {
+      "username": "Notch",
+      "primaryGroup": "admin",
+      "knownGroups": ["admin"],
+      "nodes": {}
+    },
+    "f84c6b71-2f4a-4b9e-9f0f-8f9f2f1e3d4a": {
+      "username": "Steve_VIP",
+      "primaryGroup": "vip",
+      "knownGroups": ["vip", "default"],
+      "nodes": {
+        "essentials.god": { "value": true, "expiry": 1700000000 },
+        "worldguard.region.bypass": { "value": true }
+      }
+    },
+    "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d": {
+      "username": "DevMike",
+      "primaryGroup": "default",
+      "knownGroups": ["default"],
+      "nodes": {
+        "luckperms.user.permission.set": { "value": true },
+        "bukkit.command.reload": { "value": true, "expiry": 1893456000 }
+      }
+    },
+    "c9d8e7f6-a5b4-4c3d-8e2f-1a2b3c4d5e6f": {
+      "username": "OldBuilder99",
+      "primaryGroup": "default",
+      "knownGroups": ["default"],
+      "nodes": {
+        "group.builder": { "value": true },
+        "worldedit.wand": { "value": true }
+      }
+    }
+  }
+}

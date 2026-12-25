@@ -1,0 +1,22 @@
+name: PermsGuard
+version: 1.0.0
+main: net.permsguard.PermsGuardPlugin
+api-version: '1.20'
+authors: [PermsGuard contributors]
+description: Security scanner for LuckPerms permissions - dangerous wildcards, inherited bypasses and forgotten admins.
+softdepend: [LuckPerms]
+
+commands:
+  permsguard:
+    description: PermsGuard main command
+    usage: /permsguard <scan|alerts|reload|help>
+    permission: permsguard.admin
+    aliases: [pguard, pg]
+
+permissions:
+  permsguard.admin:
+    description: Allows /permsguard management commands
+    default: op
+  permsguard.alerts:
+    description: Receives realtime security alerts when dangerous nodes are added
+    default: op

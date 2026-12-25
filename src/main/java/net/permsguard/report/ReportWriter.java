@@ -1,0 +1,197 @@
+package net.permsguard.report;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import net.permsguard.model.Finding;
+import net.permsguard.model.ScanResult;
+import net.permsguard.model.Severity;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Saves scan reports to plugins/PermsGuard/reports/ as Markdown and/or JSON. */
+public final class ReportWriter {
+
+    public static final String TOOL = "permsguard";
+    public static final String VERSION = "1.0.0";
+
+    private static final DateTimeFormatter STAMP =
+            DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter ISO =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC);
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+
+    private ReportWriter() {
+    }
+
+    /** Write the requested report formats; returns the files written. */
+    public static List<Path> save(Path dataFolder, ScanResult result, List<String> formats) throws IOException {
+        Path dir = dataFolder.resolve("reports");
+        Files.createDirectories(dir);
+        String base = "scan-" + STAMP.format(result.startedAt);
+        List<Path> written = new ArrayList<>();
+        for (String format : formats) {
+            switch (format.toLowerCase()) {
+                case "markdown", "md" -> {
+                    Path p = dir.resolve(base + ".md");
+                    Files.writeString(p, markdown(result), StandardCharsets.UTF_8);
+                    written.add(p);
+                }
+                case "json" -> {
+                    Path p = dir.resolve(base + ".json");
+                    Files.writeString(p, json(result), StandardCharsets.UTF_8);
+                    written.add(p);
+                }
+                default -> { /* unknown format: ignore */ }
+            }
+        }
+        return written;
+    }
+
+    // -------------------------------------------------------------- markdown
+
+    public static String markdown(ScanResult r) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("# PermsGuard Security Report\n\n");
+        sb.append("**Generated:** ").append(ISO.format(r.startedAt)).append("  \n");
+        sb.append("**Security Score:** **").append(r.score).append("/100 (").append(r.grade).append(")**  \n");
+        sb.append("**Scope:** ").append(r.groups).append(" groups | ").append(r.users)
+                .append(" users | ").append(r.nodes).append(" permission nodes\n\n");
+        sb.append("| Severity | Findings |\n|---|---:|\n");
+        for (Severity s : Severity.values()) {
+            sb.append("| ").append(s).append(" | ").append(r.counts().get(s)).append(" |\n");
+        }
+        sb.append("\n");
+        for (Severity s : new Severity[]{Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM, Severity.LOW}) {
+            List<Finding> group = findingsOf(r, s);
+            if (group.isEmpty()) {
+                continue;
+            }
+            sb.append("## ").append(s).append(" (").append(group.size()).append(")\n\n");
+            for (Finding f : group) {
+                String title = f.node != null ? "`" + f.node + "`" : f.message;
+                sb.append("### ").append(s).append(" - ").append(f.subjectType)
+                        .append(" `").append(f.subject).append("` - ").append(title).append("\n\n");
+                sb.append("- **Rule:** `").append(f.ruleId).append("`\n");
+                if (f.path != null) {
+                    sb.append("- **Inheritance path:** `");
+                    sb.append(pathWithNode(f));
+                    sb.append("` (inherited)\n");
+                }
+                if (f.contexts.isEmpty()) {
+                    if (f.node != null) sb.append("- **Contexts:** global (none)\n");
+                } else {
+                    sb.append("- **Contexts:** `").append(f.contextsStr()).append("`\n");
+                }
+                if (f.expiry != null) {
+                    sb.append("- **Expires:** ").append(f.expiryIso()).append("\n");
+                }
+                if (!f.exceptions.isEmpty()) {
+                    sb.append("- **Negated exceptions:** ");
+                    for (int i = 0; i < f.exceptions.size(); i++) {
+                        if (i > 0) sb.append(", ");
+                        sb.append("`").append(f.exceptions.get(i)).append("`");
+                    }
+                    sb.append("\n");
+                }
+                sb.append("- **Risk:** ").append(f.risk).append("\n");
+                sb.append("- **Fix:** `").append(f.fix).append("`\n\n");
+            }
+        }
+        sb.append("---\n\n_Generated by PermsGuard. Inherited findings must be removed at the ")
+                .append("**holder** shown in each Fix command._\n");
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------------------ json
+
+    public static String json(ScanResult r) {
+        JsonObject root = new JsonObject();
+        root.addProperty("tool", TOOL);
+        root.addProperty("version", VERSION);
+        root.addProperty("generated", ISO.format(r.startedAt));
+
+        JsonObject scope = new JsonObject();
+        scope.addProperty("groups", r.groups);
+        scope.addProperty("users", r.users);
+        scope.addProperty("permission_nodes", r.nodes);
+        root.add("summary", scope);
+
+        JsonObject counts = new JsonObject();
+        for (Severity s : Severity.values()) {
+            counts.addProperty(s.name(), r.counts().get(s));
+        }
+        root.add("counts", counts);
+
+        JsonObject scoreObj = new JsonObject();
+        scoreObj.addProperty("score", r.score);
+        scoreObj.addProperty("grade", r.grade);
+        root.add("score", scoreObj);
+
+        JsonArray arr = new JsonArray();
+        for (Finding f : r.findings) {
+            arr.add(jsonFinding(f));
+        }
+        root.add("findings", arr);
+        return GSON.toJson(root) + "\n";
+    }
+
+    private static JsonObject jsonFinding(Finding f) {
+        JsonObject o = new JsonObject();
+        o.addProperty("rule_id", f.ruleId);
+        o.addProperty("severity", f.severity.name());
+        o.addProperty("subject", f.subject);
+        o.addProperty("subject_type", f.subjectType.name());
+        o.addProperty("holder", f.holder);
+        o.addProperty("holder_type", f.holderType.name());
+        o.addProperty("node", f.node);
+        o.addProperty("inherited", f.inherited());
+        if (f.path != null) {
+            JsonArray path = new JsonArray();
+            f.path.forEach(path::add);
+            o.add("path", path);
+        }
+        JsonObject ctx = new JsonObject();
+        f.contexts.forEach(ctx::addProperty);
+        o.add("contexts", ctx);
+        if (f.expiry != null) {
+            o.addProperty("expiry", f.expiry.toEpochMilli() / 1000);
+            o.addProperty("expiry_iso", f.expiryIso());
+        }
+        JsonArray ex = new JsonArray();
+        f.exceptions.forEach(ex::add);
+        o.add("exceptions", ex);
+        o.addProperty("message", f.message);
+        o.addProperty("risk", f.risk);
+        o.addProperty("fix", f.fix);
+        return o;
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private static List<Finding> findingsOf(ScanResult r, Severity s) {
+        List<Finding> out = new ArrayList<>();
+        for (Finding f : r.findings) {
+            if (f.severity == s) {
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
+    private static String pathWithNode(Finding f) {
+        List<String> parts = new ArrayList<>(f.path);
+        if (f.node != null) {
+            parts.add(f.node);
+        }
+        return String.join(" -> ", parts);
+    }
+}

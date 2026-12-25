@@ -1,0 +1,22 @@
+{
+  "listen": { "host": "0.0.0.0", "port": 25576 },
+  "upstream": { "host": "127.0.0.1", "port": 25575 },
+  "allowlist": ["127.0.0.1", "192.168.8.0/24"],
+  "max_clients": 5,
+  "rate_limit": { "per_second": 10, "per_minute": 60 },
+  "blocked_patterns": [
+    "stop",
+    "ban(-ip)? .*",
+    "whitelist off",
+    "whitelist remove .*",
+    "op .*",
+    "deop .*",
+    "pardon .*",
+    "save-off",
+    "difficulty .*",
+    "defaultgamemode .*",
+    "lp user .* permission set .*",
+    "lp group .* permission set (worldedit\\.*|luckperms\\.*|essentials\\.*|minecraft\\.*|bukkit\\.*|\\*)"
+  ],
+  "audit_log": "rcon-audit.jsonl"
+}

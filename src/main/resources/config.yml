@@ -1,0 +1,174 @@
+# =====================================================================
+#  PermsGuard — plugin configuration
+# =====================================================================
+# Everything below can be tuned live with /permsguard reload.
+
+scan:
+  # Load ALL users (including offline) before scanning.
+  # false = scan only loaded users + online players (much faster, less complete).
+  include-offline-users: true
+
+# ---------------------------------------------------------------------
+# Realtime alerts (LuckPerms events)
+# ---------------------------------------------------------------------
+alerts:
+  enabled: true
+  # Minimum severity for a realtime alert: LOW, MEDIUM, HIGH or CRITICAL.
+  min-severity: HIGH
+  # Players with permission `permsguard.alerts` (default: ops) receive the alert.
+
+# ---------------------------------------------------------------------
+# Scheduled scan
+# ---------------------------------------------------------------------
+scheduled:
+  enabled: true
+  interval-hours: 12
+  # Notify admins when the new score is LOWER than the previous one.
+  announce-on-worse-score: true
+
+# ---------------------------------------------------------------------
+# Reports
+# ---------------------------------------------------------------------
+reports:
+  save: true
+  formats: [markdown, json]
+  # Files go to plugins/PermsGuard/reports/scan-<timestamp>.md|.json
+
+# ---------------------------------------------------------------------
+# Rules
+# ---------------------------------------------------------------------
+rules:
+  # Groups where dangerous nodes are EXPECTED and accepted.
+  # Findings whose holder (or subject) is one of these are skipped by default.
+  trusted-groups: [admin, owner, console, senior-admin]
+
+  # Groups at the bottom of the hierarchy (used for weight heuristics).
+  low-trust-groups: [default, guest, member, vip]
+
+  # Rule 1 — value:true nodes matching these patterns are CRITICAL.
+  # Sub-wildcards of these roots (e.g. `essentials.spawn.*`) count too.
+  dangerous-wildcards:
+    - '*'
+    - 'minecraft.*'
+    - 'bukkit.*'
+    - 'spigot.*'
+    - 'paper.*'
+    - 'luckperms.*'
+    - 'worldedit.*'
+    - 'essentials.*'
+    - 'plugin.*'
+
+  # Any OTHER wildcard (e.g. `myplugin.*`) is reported with this severity.
+  generic-wildcard-severity: HIGH
+
+  # Rule 3 — a value:true node matches when one dot-separated segment of the
+  # key equals a keyword (`minecraft.command.op` matches "op").
+  admin-keywords:
+    - op
+    - deop
+    - stop
+    - restart
+    - reload
+    - ban
+    - unban
+    - whitelist
+    - gamemode
+    - give
+    - execute
+    - commandblock
+    - command_block
+    - lp
+    - luckperms
+    - bypass
+    - exempt
+    - override
+    - admin
+    - staff
+    - console
+    - plugman
+    - spark
+    - timings
+
+  # Silence known-good findings. Forms:
+  #   - node: "worldedit.wand"                 # node-only: any subject
+  #   - subject: mod                           # subject-restricted
+  #     node: "essentials.gamemode"
+  #     reason: "Mods need /gamemode for events"
+  whitelist: []
+
+  # Rule 5 — sensitive permissions granted globally while the policy expects
+  # scoping are reported. `required-contexts` entries must be present on the
+  # node; `require-any-context` demands at least one context.
+  context-policy:
+    - pattern: 'worldedit.*'
+      severity: MEDIUM
+      require-any-context: true
+      required-contexts: {}          # e.g. {world: creative}
+    - pattern: 'luckperms.*'
+      severity: MEDIUM
+      require-any-context: true
+
+  # Rule 4 — expired temporary nodes still stored.
+  expired:
+    enabled: true
+    severity: MEDIUM
+
+  # Rule 6 — non-trusted groups outweighing staff groups (weight check).
+  weights-check: true
+
+  # Group inheritance loops.
+  cycles:
+    enabled: true
+    severity: MEDIUM
+
+# ---------------------------------------------------------------------
+# RCON audit log integration (companion: RconGuard firewall / rcon-firewall proxy)
+# ---------------------------------------------------------------------
+rcon-audit:
+  enabled: true
+  # Path to a JSONL audit log. Relative paths resolve against plugins/PermsGuard/.
+  # The companion RconGuard plugin writes plugins/RconGuard/logs/audit-<date>.jsonl:
+  # point this at today's file to include its events in the report.
+  path: "rcon-audit.jsonl"
+  max-events: 2000
+  blocked-severity: MEDIUM
+  dangerous-severity: LOW
+  dangerous-patterns:
+    - 'op *'
+    - 'deop *'
+    - stop
+    - 'whitelist off'
+    - 'whitelist remove *'
+    - 'pardon *'
+    - save-off
+    - 'lp user * permission set *'
+
+# ---------------------------------------------------------------------
+# Security score (0-100)
+# ---------------------------------------------------------------------
+scoring:
+  weights:            # penalty per finding
+    CRITICAL: 12
+    HIGH: 7
+    MEDIUM: 3
+    LOW: 1
+  caps:               # max total penalty per severity class
+    CRITICAL: 40
+    HIGH: 30
+    MEDIUM: 20
+    LOW: 10
+
+# ---------------------------------------------------------------------
+# Engine options
+# ---------------------------------------------------------------------
+options:
+  # Do not report findings whose direct holder is a trusted group.
+  skip-findings-on-trusted-holders: true
+  # If true, findings are also produced when a trusted group merely inherits
+  # a dangerous node from another group.
+  flag-inherited-on-trusted-subjects: false
+  # Severities that propagate down the inheritance tree.
+  propagate-severities: [CRITICAL, HIGH]
+  max-inheritance-paths-per-node: 25
+  max-inheritance-depth: 10
+  max-user-findings-per-node: 50

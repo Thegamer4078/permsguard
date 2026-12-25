@@ -1,0 +1,164 @@
+# =====================================================================
+#  PermsGuard — rule configuration (default_rules.yaml)
+# =====================================================================
+# Copy this file, tweak it, and run:
+#
+#     python -m permsguard scan export.json --config my_rules.yaml
+#
+# Every key below can be overridden; missing keys fall back to the
+# built-in defaults (which match this file).
+
+# ---------------------------------------------------------------------
+# Subject classification
+# ---------------------------------------------------------------------
+# Groups where "dangerous" nodes are EXPECTED and accepted. Findings whose
+# holder (or subject) is one of these groups are skipped by default.
+trusted_groups:
+  - admin
+  - owner
+  - console
+  - senior-admin
+
+# Groups at the bottom of the hierarchy (used for weight heuristics).
+low_trust_groups:
+  - default
+  - guest
+  - member
+  - vip
+
+# ---------------------------------------------------------------------
+# Rule 1 — dangerous wildcards (CRITICAL)
+# ---------------------------------------------------------------------
+# A value:true node whose key matches one of these fnmatch patterns
+# ('*' = any characters) is reported as CRITICAL. Sub-wildcards of these
+# roots (e.g. `essentials.spawn.*`) are CRITICAL as well.
+dangerous_wildcards:
+  - "*"
+  - minecraft.*
+  - bukkit.*
+  - spigot.*
+  - paper.*
+  - luckperms.*
+  - worldedit.*
+  - essentials.*
+  - plugin.*
+
+# Any OTHER wildcard (e.g. `myplugin.*`) not listed above is still
+# reported, but with this severity.
+generic_wildcard_severity: HIGH
+
+# ---------------------------------------------------------------------
+# Rule 3 — admin / bypass / OP keywords (HIGH)
+# ---------------------------------------------------------------------
+# A value:true node matches when one dot-separated segment of the key
+# equals a keyword: `minecraft.command.op` matches "op",
+# `essentials.ban` matches "ban", `lp.user.x` matches "lp".
+admin_keywords:
+  - op
+  - deop
+  - stop
+  - restart
+  - reload
+  - ban
+  - unban
+  - whitelist
+  - gamemode
+  - give
+  - execute
+  - commandblock
+  - command_block
+  - lp
+  - luckperms
+  - bypass
+  - exempt
+  - override
+  - admin
+  - staff
+  - console
+  - plugman
+  - spark
+  - timings
+
+# ---------------------------------------------------------------------
+# Whitelist — silence known-good findings (reduce false positives)
+# ---------------------------------------------------------------------
+# Two forms are accepted:
+#
+#   - "worldedit.wand"            # node-only: applies to any subject
+#   - subject: mod                # restricted to one subject (or holder)
+#     node: "essentials.gamemode"
+#     reason: "Mods need /gamemode for event management"
+#
+# Wildcards are allowed in both fields.
+whitelist: []
+#  - node: "essentials.kits.*"
+#    reason: "kit distribution perms are harmless"
+
+# ---------------------------------------------------------------------
+# Rule 5 — context policy (LOW/MEDIUM)
+# ---------------------------------------------------------------------
+# Sensitive permissions granted with empty (global) contexts while the
+# policy expects scoping are reported.
+#   required_contexts:   every key=value MUST be present on the node
+#   require_any_context: node must have at least one context
+context_policy:
+  - pattern: worldedit.*
+    severity: MEDIUM
+    require_any_context: true
+    required_contexts: {}          # e.g. {world: creative}
+  - pattern: luckperms.*
+    severity: MEDIUM
+    require_any_context: true
+
+# ---------------------------------------------------------------------
+# Rule 4 — expired temporary nodes (MEDIUM)
+# ---------------------------------------------------------------------
+expired:
+  enabled: true
+  severity: MEDIUM
+
+# ---------------------------------------------------------------------
+# Rule 6 — group weights (LOW/MEDIUM)
+# ---------------------------------------------------------------------
+# A non-trusted group whose weight is >= the max (MEDIUM) or min (LOW)
+# weight of trusted groups is reported.
+weights_check: true
+
+# ---------------------------------------------------------------------
+# Inheritance cycles
+# ---------------------------------------------------------------------
+cycles:
+  enabled: true
+  severity: MEDIUM
+
+# ---------------------------------------------------------------------
+# Security score (0-100)
+# ---------------------------------------------------------------------
+# Each finding costs its weight; the total penalty per severity class is
+# capped so a single class cannot zero out the whole score.
+scoring:
+  weights:
+    CRITICAL: 12
+    HIGH: 7
+    MEDIUM: 3
+    LOW: 1
+  caps:
+    CRITICAL: 40
+    HIGH: 30
+    MEDIUM: 20
+    LOW: 10
+
+# ---------------------------------------------------------------------
+# Engine options
+# ---------------------------------------------------------------------
+options:
+  # Do not report findings whose direct holder is a trusted group.
+  skip_findings_on_trusted_holders: true
+  # If true, findings are also produced when a trusted group merely
+  # *inherits* a dangerous node from another group.
+  flag_inherited_on_trusted_subjects: false
+  # Severities that propagate down the inheritance tree.
+  propagate_severities: [CRITICAL, HIGH]
+  max_inheritance_paths_per_node: 25
+  max_inheritance_depth: 10
+  max_user_findings_per_node: 50

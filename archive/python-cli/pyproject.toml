@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "permsguard"
+version = "1.0.0"
+description = "Security scanner for Minecraft permission files (LuckPerms exports): detects dangerous wildcards, inherited bypasses and forgotten admin privileges."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "PermsGuard contributors" }]
+keywords = ["minecraft", "luckperms", "permissions", "security", "scanner", "audit"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment",
+    "Topic :: Security",
+]
+# Single, light dependency: rules are YAML, exports can be JSON or YAML.
+dependencies = ["PyYAML>=6.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+permsguard = "permsguard.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/permsguard/permsguard"
+Issues = "https://github.com/permsguard/permsguard/issues"
+
+[tool.setuptools.packages.find]
+include = ["permsguard*"]
+
+[tool.setuptools.package-data]
+permsguard = ["data/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
