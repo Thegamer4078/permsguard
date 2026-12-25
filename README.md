@@ -1,82 +1,209 @@
-# PermsGuard
+<div align="center">
 
-**Security scanner plugin for Minecraft servers running [LuckPerms](https://luckperms.net)** — live detection of dangerous wildcards, inherited bypasses and forgotten admin privileges.
+# 🛡️ PermsGuard
+
+**Security scanner for LuckPerms permissions on Minecraft servers**
+
+Find dangerous wildcards, stolen command aliases, forgotten admin grants and
+inherited bypasses — before your players do.
+
+[![Build](https://github.com/Thegamer4078/permsguard/actions/workflows/build.yml/badge.svg)](https://github.com/Thegamer4078/permsguard/actions/workflows/build.yml)
+![License](https://img.shields.io/badge/license-MIT-blue)
+![Java](https://img.shields.io/badge/Java-17+-orange)
+![Minecraft](https://img.shields.io/badge/Paper%2FPurpur%2FSpigot-1.20.4%2B-green)
+![Tests](https://img.shields.io/badge/tests-59%20passing-brightgreen)
+
+</div>
+
+---
+
+## 🤔 What is this?
+
+On real servers, permission mistakes rarely look dangerous when they are made:
+
+- a "harmless" `worldedit.*` given to VIPs as a perk,
+- a `group.vip` parent on `default` so *"everyone gets the benefits"*,
+- a `luckperms.user.permission.set` dropped on a friend's account during debugging,
+- a temp-ban node that expired two years ago and is still in storage.
+
+Each one is invisible in-game until it is exploited. **PermsGuard is a static,
+offline audit**: no plugin installation on production needed, no server access
+required — just LuckPerms data.
 
 ```text
-[PermsGuard] Scan completed in 412 ms - 6 groups | 4 users | 33 permission nodes
-[PermsGuard] SECURITY SCORE: 10/100 (F)
-[PermsGuard] CRITICAL 10  HIGH 11  MEDIUM 8  LOW 0
-[PermsGuard] [CRITICAL] group 'vip' -- worldedit.*
-[PermsGuard]     Path: default -> vip -> worldedit.*  [inherited]
-[PermsGuard]     FIX: /lp group vip permission unset worldedit.*   <- click to copy
+====================================================================================================
+  PermsGuard v1.0.0 - Minecraft Permission Security Report
+====================================================================================================
+  File     : examples/sample_luckperms_export.json
+  Scope    : 6 groups | 4 users | 33 permission nodes
+  SCORE    : 10/100 (F)
+  Counts   : CRITICAL 10 | HIGH 11 | MEDIUM 7 | LOW 0
+====================================================================================================
+
+  CRITICAL (10)
+  --------------------------------------------------------------------------------------------------
+  [6] group 'default' -- worldedit.*
+        Contexts: (global)
+        Path    : default -> vip -> worldedit.*   [inherited]
+        Risk    : A wildcard grants every current and future sub-permission of this
+        namespace, including moderation and admin commands added later by plugin updates.
+        Fix     : /lp group vip permission unset worldedit.*
 ```
 
-No exports, no external tools: the plugin reads LuckPerms **live** — groups, users (including offline ones), contexts, expiries and the whole inheritance tree.
+> 💡 **Every finding comes with the exact `/lp` command to fix it** — and for
+> inherited findings, the fix points at the *source* group, so the problem
+> disappears for everyone downstream at once.
 
-## Features
+## ✨ Features
 
 | Rule | What it detects | Severity |
 |---|---|---|
-| Wildcards | `*`, `minecraft.*`, `worldedit.*`, `essentials.*`, `luckperms.*` ... incl. sub-wildcards | CRITICAL |
-| Negation-aware | `essentials.*` + `-essentials.ban` → still flagged, exceptions listed | CRITICAL |
-| Inherited privileges | every group/user receiving a dangerous node **via the inheritance tree, with the exact path** (`default -> vip -> builder -> worldedit.*`) | as source |
-| Admin keywords | `op`, `stop`, `reload`, `ban`, `gamemode`, `give`, `bypass`, `lp`, `plugman`, `spark`, ... | HIGH |
-| Forgotten admins | critical nodes assigned **directly to single users** | HIGH/CRITICAL |
-| Expired nodes | temporary permissions already expired but still stored | MEDIUM |
-| Context policy | sensitive perms granted globally when policy expects world/server scoping | LOW/MEDIUM |
-| Group weights | non-staff groups outweighing staff groups | LOW/MEDIUM |
-| Cycles | circular group inheritance | MEDIUM |
+| 🃏 **Wildcards** | `*`, `worldedit.*`, `essentials.*`, `luckperms.*` — including sub-wildcards | 🔴 CRITICAL |
+| 🚫 **Negation-aware** | `essentials.*` + `-essentials.ban` → still flagged, exceptions listed | 🔴 CRITICAL |
+| 🌳 **Inheritance propagation** | every group/user receiving a dangerous node, **with the exact path** | as source |
+| 🗝️ **Admin keywords** | `op`, `stop`, `reload`, `ban`, `gamemode`, `give`, `bypass`, `lp`, `spark`, … | 🟠 HIGH |
+| 🫥 **Forgotten admins** | critical nodes assigned **directly to single users** | 🟠 HIGH |
+| ⏰ **Expired nodes** | temporary permissions already expired but still stored | 🟡 MEDIUM |
+| 🌍 **Context policy** | sensitive perms granted globally when policy expects world/server scoping | 🟡 MEDIUM |
+| ⚖️ **Group weights** | non-staff groups outweighing staff groups | 🟡 MEDIUM |
+| ♻️ **Inheritance cycles** | circular group parents | 🟡 MEDIUM |
+| 🔌 **RCON audit integration** | reads [RconGuard](https://github.com/Thegamer4078/rconguard) audit logs and reports blocked/dangerous remote commands | 🟠/🟡 |
 
-Plus:
+Plus a **0–100 Security Score** with letter grade, three output formats
+(terminal / JSON / Markdown), whitelisting to silence known-good findings, and
+realtime alerts when dangerous nodes are added.
 
-- **`/permsguard scan`** — full audit with a **0–100 Security Score** (letter grade), findings grouped by severity, **clickable `/lp` fix commands** in chat
-- **Realtime alerts** — the instant someone sets a dangerous node (`/lp group vip permission set worldedit.* true`), every admin online gets an alert with the fix command
-- **Scheduled scans** — automatic audit every N hours; admins notified when the score drops
-- **Reports on file** — every scan saves Markdown + JSON to `plugins/PermsGuard/reports/`
-- **Whitelist & trusted groups** — zero false positives on purpose-accepted permissions
-- **CI-friendly** JSON reports and a GitHub Actions workflow
+## 📦 Installation tutorial
 
-## Compatibility
+### Requirements
 
 | | |
 |---|---|
-| Server | **Paper / Spigot / Purpur 1.20.x → 26.x** (compiled against the 1.20.4 API with Java 17 bytecode) |
-| Dependency | **LuckPerms 5.4+** (soft-depend) |
-| Java | 17+ (server runtime) |
+| Server | Paper / Purpur / Spigot **1.20.4+** (tested on 1.20.4 and 1.21.1) |
+| Java | **17+** (21 recommended) |
+| Dependency | [LuckPerms](https://luckperms.net) **5.4+** installed |
 
-> The jar is compiled against the *oldest* supported API (`paper-api 1.20.4`, `maven.compiler.release 17`), so the same artifact loads on old 1.20 servers and on the latest 26.x series. Bump `paper.api.version` in `pom.xml` only if you need newer API symbols.
+### Step-by-step
 
-## Installation
+**1 — Get the jar**
 
-1. Drop `PermsGuard-1.0.0.jar` into your server's `plugins/` folder.
-2. Make sure **LuckPerms** is installed.
-3. Restart the server. `config.yml` is generated on first run.
-4. Run `/permsguard scan`.
+- ⬇️ *Easiest*: open the [Actions tab](https://github.com/Thegamer4078/permsguard/actions),
+  click the latest **Build** run, download the `PermsGuard-jar` artifact.
+- 🔨 *From source*: `mvn package` → `target/PermsGuard-1.0.0.jar`.
 
-## Commands
+**2 — Install it**
 
-| Command | Description |
-|---|---|
-| `/permsguard scan` | Full security audit (offline users included; async) |
-| `/permsguard alerts <on\|off\|status>` | Toggle realtime alerts |
-| `/permsguard reload` | Reload `config.yml` |
-| `/permsguard help` | Help |
+```text
+your-server/
+└── plugins/
+    ├── LuckPerms.jar        ← must already be here
+    └── PermsGuard-1.0.0.jar ← drop it here
+```
 
-**Permissions:** `permsguard.admin` (commands, default: op) · `permsguard.alerts` (realtime alerts, default: op).
+**3 — Restart the server**
 
-Aliases: `/pguard`, `/pg`.
+The plugin enables after LuckPerms and prints:
 
-## Configuration
+```text
+[PermsGuard] PermsGuard enabled - run /permsguard scan for a security audit.
+```
 
-`plugins/PermsGuard/config.yml` (fully commented) mirrors the rule engine:
+**4 — Run your first scan**
+
+In the console, or in game as an operator:
+
+```text
+/permsguard scan
+```
+
+You get the colored report in chat/console, and Markdown + JSON files in
+`plugins/PermsGuard/reports/`.
+
+**5 — Fix and re-scan**
+
+Apply the `Fix` commands it suggests (clickable in chat), then scan again and
+watch the score climb. 📈
+
+## ⌨️ Commands
+
+All commands require the permission `permsguard.admin` (default: **op**).
+
+### `/permsguard scan`
+
+Full audit: every group and user is checked against all rules. Output is sent
+to you (chat shows the top findings with **clickable fix commands**; console
+gets everything) and reports are saved to disk.
+
+```text
+/permsguard scan
+[PermsGuard] Scan completed in 17 ms - 6 groups | 4 users | 33 permission nodes
+[PermsGuard] SCORE    : 10/100 (F)
+[PermsGuard] Counts   : CRITICAL 10 | HIGH 11 | MEDIUM 7 | LOW 0
+[PermsGuard] [CRITICAL] group 'vip' -- worldedit.*
+[PermsGuard]     FIX: /lp group vip permission unset worldedit.*
+```
+
+> 💡 In chat, click the green **FIX** line to pre-fill the `/lp` command.
+
+### `/permsguard alerts <on|off|status>`
+
+Realtime alerts: the instant someone runs
+`/lp group vip permission set worldedit.* true`, every admin online sees the
+alert with the fix — no scan needed.
+
+```text
+/permsguard alerts status
+[PermsGuard] Realtime alerts are currently ON
+```
+
+### `/permsguard reload`
+
+Reloads `config.yml` after you edit it. Invalid configurations are rejected
+and the previous one stays active.
+
+### Permissions
+
+| Permission | Grants | Default |
+|---|---|---|
+| `permsguard.admin` | all `/permsguard` commands | op |
+| `permsguard.alerts` | receive realtime alerts | op |
+
+## ⚙️ Configuration
+
+`plugins/PermsGuard/config.yml` (fully commented). The most useful keys:
+
+```yaml
+rules:
+  trusted-groups: [admin, owner, console]  # dangerous nodes are EXPECTED here
+  dangerous-wildcards: ['*', 'worldedit.*', 'essentials.*', 'luckperms.*', ...]
+  admin-keywords: [op, stop, reload, ban, give, bypass, lp, ...]
+
+  whitelist:                    # silence known-good findings
+    - subject: mod
+      node: "essentials.gamemode"
+      reason: "Mods need /gamemode for events"
+
+  context-policy:               # sensitive perms must be scoped
+    - pattern: 'worldedit.*'
+      require-any-context: true
+
+alerts:
+  min-severity: HIGH            # realtime alert threshold
+
+scan:
+  include-offline-users: true   # audit every player, even offline
+```
+
+<details>
+<summary><b>🗂️ Full default config</b> (click to expand)</summary>
 
 ```yaml
 scan:
-  include-offline-users: true     # storage-wide search of ALL users
+  include-offline-users: true
 
 alerts:
   enabled: true
-  min-severity: HIGH              # minimum severity for realtime alerts
+  min-severity: HIGH
 
 scheduled:
   enabled: true
@@ -90,77 +217,140 @@ reports:
 rules:
   trusted-groups: [admin, owner, console, senior-admin]
   low-trust-groups: [default, guest, member, vip]
-  dangerous-wildcards: ['*', 'minecraft.*', 'luckperms.*', 'worldedit.*', 'essentials.*', ...]
+  dangerous-wildcards: ['*', 'minecraft.*', 'bukkit.*', 'spigot.*', 'paper.*',
+                        'luckperms.*', 'worldedit.*', 'essentials.*', 'plugin.*']
   generic-wildcard-severity: HIGH
-  admin-keywords: [op, stop, reload, ban, gamemode, give, bypass, lp, plugman, spark, ...]
-  whitelist:
-    # - subject: mod
-    #   node: "essentials.gamemode"
-    #   reason: "Mods need /gamemode for events"
+  admin-keywords: [op, deop, stop, restart, reload, ban, unban, whitelist,
+                   gamemode, give, execute, commandblock, command_block, lp,
+                   luckperms, bypass, exempt, override, admin, staff, console,
+                   plugman, spark, timings]
+  whitelist: []
   context-policy:
     - pattern: 'worldedit.*'
+      severity: MEDIUM
+      require-any-context: true
+    - pattern: 'luckperms.*'
       severity: MEDIUM
       require-any-context: true
   expired: {enabled: true, severity: MEDIUM}
   weights-check: true
   cycles: {enabled: true, severity: MEDIUM}
 
-scoring:            # per-severity penalty weights + caps
-options:            # propagation depth, path limits, trusted-holder skipping
+scoring:
+  weights: {CRITICAL: 12, HIGH: 7, MEDIUM: 3, LOW: 1}
+  caps:    {CRITICAL: 40, HIGH: 30, MEDIUM: 20, LOW: 10}
+
+options:
+  skip-findings-on-trusted-holders: true
+  flag-inherited-on-trusted-subjects: false
+  propagate-severities: [CRITICAL, HIGH]
+  max-inheritance-paths-per-node: 25
+  max-inheritance-depth: 10
+  max-user-findings-per-node: 50
 ```
 
-All changes apply live with `/permsguard reload`.
+</details>
 
-> **Whitelist tip:** a subject-scoped whitelist entry silences that subject only —
-> groups/users *inheriting* the node downstream keep being flagged, which is
-> exactly what you want.
+## 🔗 Integration with RconGuard
 
-## How it works
+PermsGuard pairs with [RconGuard](https://github.com/Thegamer4078/rconguard)
+— the runtime firewall for RCON and webhooks. Enable the audit reader and the
+security scan will include remote-command findings straight from RconGuard's
+log:
+
+```yaml
+rcon-audit:
+  enabled: true
+  path: "../RconGuard/logs/audit-2026-12-25.jsonl"   # today's RconGuard log
+```
 
 ```text
-LuckPerms API ──► Snapshots (groups + users incl. offline via storage search)
-                     │
-                     ▼
-               RulesEngine ──► wildcards · keywords · contexts · expiries
-                     │           weights · cycles · whitelist · dedup
-                     ▼
-             GroupGraph (inheritance) ──► transitive propagation with exact paths
-                     │
-                     ▼
-     ScanResult ──► Security Score ──► chat / console / reports/{md,json}
-                     │
-                     ▼
-        AlertListener (NodeAddEvent) ──► realtime warnings to admins
+[PermsGuard] [MEDIUM] rcon_blocked_attempt - client 127.0.0.1 - "op Hacker"
 ```
 
-The engine works on immutable **snapshots** decoupled from the LuckPerms API —
-which is why the whole rule set is covered by plain JUnit tests (no server needed).
+## 📊 Security Score
 
-## Development
+| Severity | Cost per finding | Max total cost |
+|---|---:|---:|
+| 🔴 CRITICAL | −12 | −40 |
+| 🟠 HIGH | −7 | −30 |
+| 🟡 MEDIUM | −3 | −20 |
+| ⚪ LOW | −1 | −10 |
+
+`Score = 100 − penalty`, clamped to 0–100. Caps per severity class mean a
+single category can never zero the score alone. Grades: **A** ≥ 90, **B** ≥ 75,
+**C** ≥ 60, **D** ≥ 40, **F** below.
+
+```mermaid
+flowchart LR
+    A[LuckPerms live data] --> B[Immutable snapshots]
+    B --> C{Rules engine}
+    C --> D[wildcards · keywords · contexts]
+    C --> E[expiries · weights · cycles]
+    C --> F[whitelist · dedup]
+    D & E & F --> G[ScanReport]
+    G --> H[Score 0-100]
+    G --> I[reports: chat / console / md / json]
+    B --> J[NodeAddEvent listener]
+    J --> K[⚡ realtime alerts]
+```
+
+## ❓ FAQ
+
+<details>
+<summary><b>Is the plugin safe to leave running?</b></summary>
+
+Yes — it never modifies permissions. It only reads LuckPerms data, listens to
+events and writes report files.
+</details>
+
+<details>
+<summary><b>I found a conflict with a finding — it's intentional!</b></summary>
+
+Add it to `rules.whitelist` (node-only applies everywhere; `subject:`-scoped
+only silences that subject — downstream groups keep being flagged, which is
+usually what you want).
+</details>
+
+<details>
+<summary><b>Does it work without LuckPerms?</b></summary>
+
+No — PermsGuard is built around LuckPerms data and disables itself if
+LuckPerms is missing.
+</details>
+
+<details>
+<summary><b>Can it scan a server it's not installed on?</b></summary>
+
+Yes: point `rcon-audit`-style offline analysis at LuckPerms storage files
+(`storage-method: yaml`) or a combined JSON export — see the archived
+Python CLI in `archive/python-cli/`.
+</details>
+
+## 🛠 Building from source
 
 ```bash
-git clone https://github.com/permsguard/permsguard.git
+git clone https://github.com/Thegamer4078/permsguard.git
 cd permsguard
-mvn package            # -> target/PermsGuard-1.0.0.jar
-mvn test               # 48 unit tests (rules, graph, scorer, matcher)
+mvn package     # -> target/PermsGuard-1.0.0.jar (Java 17)
+mvn test        # 59 unit tests
 ```
 
-Requires JDK 17+. GitHub Actions (`.github/workflows/build.yml`) builds the jar and
-uploads it as an artifact on every push.
-
-## The archived CLI
-
-The original **Python CLI** (offline scanner for LuckPerms JSON/YAML exports) is
-archived under [`archive/python-cli/`](archive/python-cli/) — it keeps working
-standalone (see its `pyproject.toml`). The plugin is the actively developed version.
-
-## Roadmap
+## 🗺 Roadmap
 
 - [ ] Web dashboard for reports
-- [ ] Diff mode (only show findings that appeared since the last scan)
-- [ ] PlaceholderAPI expansion (`%permsguard_score%`)
-- [ ] Update-checker
+- [ ] Diff mode (`scan --compare old.json`)
+- [ ] Other permission plugins (PEX, UltraPermissions)
+- [ ] HTML report
 
-## License
+## 🤝 Family
+
+| Plugin | Role |
+|---|---|
+| 🛡️ **PermsGuard** (this repo) | audits *what permissions exist* |
+| 🔒 [RconGuard](https://github.com/Thegamer4078/rconguard) | guards *who can send commands* (RCON/webhook firewall) |
+| 🧭 [CmdConflictDetector](https://github.com/Thegamer4078/cmdconflictdetector) | detects *command/alias conflicts* between plugins |
+
+## 📄 License
 
 [MIT](LICENSE)
